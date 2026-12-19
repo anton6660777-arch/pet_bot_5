@@ -349,7 +349,7 @@ async def hit_boss(callback: types.CallbackQuery):
     await callback.answer(f"{'💥 КРИТ x3! ' if is_crit else ''}-{damage} HP!")
     hp_bar = make_bar(hp, boss["max_hp"], 12, "🟥", "⬜")
     kb = InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="⚔️ Атаковать босса (-10 ⚡)", callback_data="hit_boss")]])
-    await callback.message.edit_text(
+    await callback.message.edit_text(    
         f"👹 <b>БОСС #{b_idx + 1}: {boss['name'].upper()}</b>\n━━━━━━━━━━━━━━━━━━━━━━\n❤️ <b>HP:</b> <code>[{hp_bar}]</code> {hp}/{boss['max_hp']}\n💥 <b>Удар:</b> -{damage} HP {'🔥 <b>(КРИТ x3!)</b>' if is_crit else ''}\n🔋 <b>Твоя энергия:</b> {pet['energy']}/100",
         reply_markup=kb,
         parse_mode="HTML",
