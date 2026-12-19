@@ -12,7 +12,7 @@ from aiogram.types import (
     ReplyKeyboardMarkup,
 )
 
-TOKEN = os.getenv("9115983422:AAGq7_FN52Cvl9-yk7nYlvKnpR9y99bmn48")
+TOKEN = os.getenv("TOKEN") or os.getenv("BOT_TOKEN")
 DB_FILE = "pets_data.json"
 
 ACCESSORIES = {
