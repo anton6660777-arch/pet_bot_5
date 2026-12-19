@@ -30,6 +30,73 @@ POTIONS = {
     "super_food": {"name": "🍖 Королевский пир", "price": 35, "desc": "+100 к сытости и +20 к настроению"},
 }
 
+BOSSES = [
+    {"id": 0, "name": "🐀 Крысиный Король", "max_hp": 150, "reward_coins": 250, "reward_xp": 120, "min_lvl": 2},
+    {"id": 1, "name": "🪨 Каменный Голем", "max_hp": 500, "reward_coins": 600, "reward_xp": 300, "min_lvl": 5},
+    {"id": 2, "name": "🧙‍♂️ Тёмный Алхимик", "max_hp": 1500, "reward_coins": 1500, "reward_xp": 750, "min_lvl": 8},
+    {"id": 3, "name": "🔥 Древний Ифрит", "max_hp": 4000, "reward_coins": 3500, "reward_xp": 1800, "min_lvl": 12},
+    {"id": 4, "name": "👁 Повелитель Пустоты", "max_hp": 10000, "reward_coins": 10000, "reward_xp": 5000, "min_lvl": 16},
+]
+
+QUESTS = [
+    {
+        "title": "Глава 1: Первые шаги",
+        "story": "Твой питомец только появился на свет. Погладь его 15 раз, чтобы он привык к тебе.",
+        "type": "clicks",
+        "target": 15,
+        "reward_coins": 120,
+        "reward_xp": 60,
+    },
+    {
+        "title": "Глава 2: Время расти",
+        "story": "Малыш набирается сил. Достигни 3-го уровня и вылупись из яйца!",
+        "type": "level",
+        "target": 3,
+        "reward_coins": 200,
+        "reward_xp": 100,
+    },
+    {
+        "title": "Глава 3: Подземелье крыс",
+        "story": "В подвале завелись монстры! Одолей первого босса — Крысиного Короля.",
+        "type": "boss",
+        "target": 1,
+        "reward_coins": 350,
+        "reward_xp": 200,
+    },
+    {
+        "title": "Глава 4: Стильный герой",
+        "story": "Настоящему бойцу нужна экипировка. Купи хотя бы 2 любых аксессуара в магазине.",
+        "type": "acc",
+        "target": 2,
+        "reward_coins": 500,
+        "reward_xp": 300,
+    },
+    {
+        "title": "Глава 5: Сердце горы",
+        "story": "Путь преграждает Каменный Голем. Прокачайся и сокруши второго босса!",
+        "type": "boss",
+        "target": 2,
+        "reward_coins": 900,
+        "reward_xp": 550,
+    },
+    {
+        "title": "Глава 6: Закалённый воин",
+        "story": "Впереди решающие битвы. Достигни 10-го уровня и сделай 150 кликов за всё время.",
+        "type": "level",
+        "target": 10,
+        "reward_coins": 1800,
+        "reward_xp": 1000,
+    },
+    {
+        "title": "Глава 7: Легенда Вселенной",
+        "story": "Тьма наступает. Победи всех 5 боссов, включая Повелителя Пустоты!",
+        "type": "boss",
+        "target": 5,
+        "reward_coins": 15000,
+        "reward_xp": 8000,
+    },
+]
+
 def load_data() -> dict:
     if not os.path.exists(DB_FILE):
         return {}
@@ -59,6 +126,9 @@ def get_pet(user_id: int, username: str) -> dict:
         "waiting_name": False,
         "last_bonus": 0,
         "total_clicks": 0,
+        "quest_idx": 0,
+        "boss_idx": 0,
+        "boss_hp": BOSSES[0]["max_hp"],
     }
     if uid not in data:
         data[uid] = default_pet
@@ -125,6 +195,7 @@ def main_keyboard() -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(
         keyboard=[
             [KeyboardButton(text="👆 Кликнуть"), KeyboardButton(text="📊 Профиль")],
+            [KeyboardButton(text="📜 Сюжет и квесты"), KeyboardButton(text="👹 Битва с боссом")],
             [KeyboardButton(text="🍎 Покормить"), KeyboardButton(text="🎾 Поиграть"), KeyboardButton(text="💤 Спать")],
             [KeyboardButton(text="🛍 Магазин аксессуаров"), KeyboardButton(text="🧪 Лавка зелий")],
             [KeyboardButton(text="🎁 Ежедневный бонус"), KeyboardButton(text="🎰 Рулетка (50 💰)")],
@@ -163,8 +234,8 @@ def format_profile(pet: dict) -> str:
         f"🧬 Стадия: <b>{stage}</b>\n"
         f"⭐ Уровень: <b>{pet['level']}</b> ({pet['xp']}/{needed_xp} XP)\n"
         f"💰 Монеты: <b>{pet['coins']}</b>\n"
-        f"⚡ Сила клика: <b>{power}</b> (Крит x3: {crit}%)\n"
-        f"👆 Всего кликов: <b>{pet.get('total_clicks', 0)}</b>\n\n"
+        f"⚔️ Сила удара/клика: <b>{power}</b> (Крит x3: {crit}%)\n"
+        f"👹 Побеждено боссов: <b>{pet.get('boss_idx', 0)}/{len(BOSSES)}</b>\n\n"
         f"🍗 Сытость: <b>{pet['hunger']}/100</b>\n"
         f"😊 Настроение: <b>{pet['mood']}/100</b>\n"
         f"🔋 Энергия: <b>{pet['energy']}/100</b>\n\n"
@@ -179,7 +250,7 @@ async def cmd_start(message: types.Message):
     pet["waiting_name"] = False
     update_pet(message.from_user.id, pet)
     await message.answer(
-        f"Добро пожаловать в обновлённый Тамагочи!\n\n{format_profile(pet)}",
+        f"Добро пожаловать в сюжетный Тамагочи!\n\n{format_profile(pet)}",
         reply_markup=main_keyboard(),
         parse_mode="HTML",
     )
@@ -188,6 +259,184 @@ async def cmd_start(message: types.Message):
 async def show_profile(message: types.Message):
     pet = get_pet(message.from_user.id, message.from_user.first_name)
     await message.answer(format_profile(pet), reply_markup=main_keyboard(), parse_mode="HTML")
+
+@dp.message(F.text == "📜 Сюжет и квесты")
+async def show_story(message: types.Message):
+    pet = get_pet(message.from_user.id, message.from_user.first_name)
+    q_idx = pet.get("quest_idx", 0)
+
+    if q_idx >= len(QUESTS):
+        await message.answer(
+            "👑 <b>СЮЖЕТ ПРОЙДЕН НА 100%!</b>\n\n"
+            "Твой питомец стал Легендой Вселенной и одолел всех древних боссов!",
+            parse_mode="HTML",
+        )
+        return
+
+    q = QUESTS[q_idx]
+    q_type = q["type"]
+    target = q["target"]
+
+    if q_type == "clicks":
+        current = pet.get("total_clicks", 0)
+    elif q_type == "level":
+        current = pet.get("level", 1)
+    elif q_type == "boss":
+        current = pet.get("boss_idx", 0)
+    else:
+        current = len(pet.get("accessories", []))
+
+    done = current >= target
+    status = "✅ <b>Выполнено! Жми кнопку ниже!</b>" if done else f"⏳ Прогресс: <b>{min(current, target)}/{target}</b>"
+
+    kb = None
+    if done:
+        kb = InlineKeyboardMarkup(
+            inline_keyboard=[[InlineKeyboardButton(text="🎁 Забрать награду за главу", callback_data="claim_quest")]]
+        )
+
+    await message.answer(
+        f"📜 <b>{q['title']}</b>\n\n"
+        f"<i>{q['story']}</i>\n\n"
+        f"{status}\n"
+        f"🏆 Награда: <b>+{q['reward_coins']} 💰</b> и <b>+{q['reward_xp']} XP</b>",
+        reply_markup=kb,
+        parse_mode="HTML",
+    )
+
+@dp.callback_query(F.data == "claim_quest")
+async def claim_quest(callback: types.CallbackQuery):
+    pet = get_pet(callback.from_user.id, callback.from_user.first_name)
+    q_idx = pet.get("quest_idx", 0)
+
+    if q_idx >= len(QUESTS):
+        await callback.answer("Все главы уже пройдены!", show_alert=True)
+        return
+
+    q = QUESTS[q_idx]
+    q_type = q["type"]
+    target = q["target"]
+
+    if q_type == "clicks":
+        current = pet.get("total_clicks", 0)
+    elif q_type == "level":
+        current = pet.get("level", 1)
+    elif q_type == "boss":
+        current = pet.get("boss_idx", 0)
+    else:
+        current = len(pet.get("accessories", []))
+
+    if current < target:
+        await callback.answer("Условия главы ещё не выполнены!", show_alert=True)
+        return
+
+    pet["coins"] += q["reward_coins"]
+    pet["xp"] += q["reward_xp"]
+    pet["quest_idx"] = q_idx + 1
+    leveled = check_level_up(pet)
+    update_pet(callback.from_user.id, pet)
+
+    lvl_msg = f"\n🎉 <b>НОВЫЙ УРОВЕНЬ: {pet['level']}!</b>" if leveled else ""
+    await callback.answer("Награда получена!", show_alert=True)
+    await callback.message.edit_text(
+        f"🎉 <b>{q['title']} завершена!</b>\n"
+        f"Получено: <b>+{q['reward_coins']} 💰</b> и <b>+{q['reward_xp']} XP</b>{lvl_msg}\n\n"
+        f"Нажми <b>«📜 Сюжет и квесты»</b>, чтобы открыть следующую главу!",
+        parse_mode="HTML",
+    )
+
+@dp.message(F.text == "👹 Битва с боссом")
+async def boss_menu(message: types.Message):
+    pet = get_pet(message.from_user.id, message.from_user.first_name)
+    b_idx = pet.get("boss_idx", 0)
+
+    if b_idx >= len(BOSSES):
+        await message.answer(
+            "🏆 <b>Все сюжетные боссы повержены!</b>\n"
+            "Ты очистил мир от зла и стал абсолютным чемпионом.",
+            parse_mode="HTML",
+        )
+        return
+
+    boss = BOSSES[b_idx]
+    hp = pet.get("boss_hp", boss["max_hp"])
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text="⚔️ Атаковать босса (-10 ⚡)", callback_data="hit_boss")]]
+    )
+
+    await message.answer(
+        f"👹 <b>Босс #{b_idx + 1}: {boss['name']}</b>\n"
+        f"❤️ Здоровье: <b>{hp} / {boss['max_hp']} HP</b>\n"
+        f"⭐ Рекомендуемый уровень: <b>{boss['min_lvl']}</b>\n"
+        f"🎁 Награда за победу: <b>{boss['reward_coins']} 💰</b> и <b>{boss['reward_xp']} XP</b>\n\n"
+        f"⚔️ Твой урон за удар: <b>{get_click_power(pet)}</b>",
+        reply_markup=kb,
+        parse_mode="HTML",
+    )
+
+@dp.callback_query(F.data == "hit_boss")
+async def hit_boss(callback: types.CallbackQuery):
+    pet = get_pet(callback.from_user.id, callback.from_user.first_name)
+    b_idx = pet.get("boss_idx", 0)
+
+    if b_idx >= len(BOSSES):
+        await callback.answer("Все боссы уже побеждены!", show_alert=True)
+        return
+
+    boss = BOSSES[b_idx]
+    if pet["level"] < boss["min_lvl"]:
+        await callback.answer(f"Нужен минимум {boss['min_lvl']}-й уровень питомца!", show_alert=True)
+        return
+    if pet["energy"] < 10:
+        await callback.answer("Не хватает энергии! Нужно минимум 10 ⚡.", show_alert=True)
+        return
+
+    power = get_click_power(pet)
+    is_crit = random.random() < get_crit_chance(pet)
+    damage = power * (3 if is_crit else 1)
+
+    pet["energy"] = max(0, pet["energy"] - 10)
+    pet["hunger"] = max(0, pet["hunger"] - 5)
+    hp = pet.get("boss_hp", boss["max_hp"]) - damage
+
+    if hp <= 0:
+        pet["coins"] += boss["reward_coins"]
+        pet["xp"] += boss["reward_xp"]
+        pet["boss_idx"] = b_idx + 1
+        if pet["boss_idx"] < len(BOSSES):
+            pet["boss_hp"] = BOSSES[pet["boss_idx"]]["max_hp"]
+        else:
+            pet["boss_hp"] = 0
+
+        leveled = check_level_up(pet)
+        update_pet(callback.from_user.id, pet)
+        lvl_txt = f"\n🎉 <b>НОВЫЙ УРОВЕНЬ: {pet['level']}!</b>" if leveled else ""
+
+        await callback.answer("БОСС ПОВЕРЖЕН!", show_alert=True)
+        await callback.message.edit_text(
+            f"🏆 <b>ПОБЕДА! {boss['name']} повержен!</b>\n"
+            f"💥 Финальный удар: <b>{damage} урона</b>\n\n"
+            f"🎁 Добыча: <b>+{boss['reward_coins']} 💰</b> и <b>+{boss['reward_xp']} XP</b>{lvl_txt}",
+            parse_mode="HTML",
+        )
+        return
+
+    pet["boss_hp"] = hp
+    update_pet(callback.from_user.id, pet)
+    crit_note = "💥 КРИТ x3! " if is_crit else ""
+    await callback.answer(f"{crit_note}-{damage} HP!")
+
+    kb = InlineKeyboardMarkup(
+        inline_keyboard=[[InlineKeyboardButton(text="⚔️ Атаковать босса (-10 ⚡)", callback_data="hit_boss")]]
+    )
+    await callback.message.edit_text(
+        f"👹 <b>Босс #{b_idx + 1}: {boss['name']}</b>\n"
+        f"❤️ Здоровье: <b>{hp} / {boss['max_hp']} HP</b>\n"
+        f"💥 Последний удар: <b>-{damage} HP</b> {'(КРИТ x3!)' if is_crit else ''}\n"
+        f"🔋 Твоя энергия: <b>{pet['energy']}/100</b>",
+        reply_markup=kb,
+        parse_mode="HTML",
+    )
 
 @dp.message(F.text == "👆 Кликнуть")
 async def handle_click(message: types.Message):
@@ -440,7 +689,7 @@ async def leaderboard(message: types.Message):
 
     sorted_pets = sorted(
         data.values(),
-        key=lambda p: (p.get("level", 1), p.get("xp", 0), p.get("coins", 0)),
+        key=lambda p: (p.get("boss_idx", 0), p.get("level", 1), p.get("coins", 0)),
         reverse=True,
     )[:10]
 
@@ -450,7 +699,7 @@ async def leaderboard(message: types.Message):
         prefix = medals[idx - 1] if idx <= 3 else f"{idx}."
         stage = get_stage(p.get("level", 1)).split()[0]
         lines.append(
-            f"{prefix} {stage} <b>{p.get('name', 'Питомец')}</b> — Ур. <b>{p.get('level', 1)}</b> ({p.get('coins', 0)} 💰)"
+            f"{prefix} {stage} <b>{p.get('name', 'Питомец')}</b> — Ур. <b>{p.get('level', 1)}</b> | Боссы: {p.get('boss_idx', 0)}/5 ({p.get('coins', 0)} 💰)"
         )
 
     await message.answer("\n".join(lines), parse_mode="HTML")
@@ -481,7 +730,7 @@ async def handle_text(message: types.Message):
 
 async def main():
     if not TOKEN:
-        raise ValueError("Не задана переменная окружения TOKEN!")
+        raise ValueError("Не задана переменная окружения TOKEN или BOT_TOKEN!")
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
